@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="tl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malaya — Burn After Writing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0a09;
+            color: #e7e5e4;
+            overflow-x: hidden;
+        }
+        .font-serif-display {
+            font-family: 'Instrument Serif', serif;
+        }
+        .paper-card {
+            background: linear-gradient(145deg, #181614 0%, #12100e 100%);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: opacity 0.6s ease, transform 0.6s ease, filter 0.6s ease;
+        }
+        .burning-paper {
+            animation: burnPaper 2.6s forwards ease-in;
+        }
+        .wind-paper {
+            animation: windPaper 2.6s forwards ease-out;
+        }
+        @keyframes burnPaper {
+            0% {
+                opacity: 1;
+                filter: brightness(1) sepia(0);
+                transform: scale(1) translateY(0);
+            }
+            35% {
+                filter: brightness(1.4) sepia(0.8) hue-rotate(-25deg) contrast(1.3);
+                box-shadow: 0 0 40px rgba(249, 115, 22, 0.45);
+            }
+            70% {
+                opacity: 0.5;
+                filter: brightness(0.6) sepia(1) hue-rotate(-35deg) blur(2px);
+                transform: scale(0.96) translateY(-12px);
+            }
+            100% {
+                opacity: 0;
+                filter: brightness(0) blur(8px);
+                transform: scale(0.92) translateY(-28px);
+            }
+        }
+        @keyframes windPaper {
+            0% {
+                opacity: 1;
+                filter: blur(0px);
+                transform: translate(0, 0) rotate(0deg) scale(1);
+            }
+            40% {
+                opacity: 0.75;
+                filter: blur(1px);
+                transform: translate(24px, -16px) rotate(1.5deg) scale(0.99);
+            }
+            100% {
+                opacity: 0;
+                filter: blur(10px);
+                transform: translate(120px, -70px) rotate(6deg) scale(0.94);
+            }
+        }
+        textarea::placeholder {
+            color: #57534e;
+        }
+        textarea::-webkit-scrollbar {
+            width: 6px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #292524;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-amber-500/20 selection:text-amber-200 relative">
+
+    <!-- Particle Effects Canvas -->
+    <canvas id="fxCanvas" class="fixed inset-0 pointer-events-none z-40"></canvas>
+
+    <!-- Ambient Background Glow -->
+    <div id="ambientGlow" class="fixed inset-0 pointer-events-none transition-opacity duration-1000 opacity-40 z-0"
+         style="background: radial-gradient(circle at 50% 45%, rgba(217, 119, 6, 0.08), transparent 65%);">
+    </div>
+
+    <!-- Header -->
+    <header class="relative z-10 w-full max-w-3xl mx-auto px-6 pt-8 pb-4 flex items-center justify-between">
+        <div>
+            <h1 class="font-serif-display text-3xl sm:text-4xl tracking-tight text-stone-100">Malaya</h1>
+            <p class="text-xs text-stone-500 tracking-wide mt-0.5">Walang database. Walang bakas. Para lang gumaan.</p>
+        </div>
+
+        <!-- Ambient Sound Controls -->
+        <div class="flex items-center gap-2 bg-stone-900/80 border border-stone-800/80 rounded-full p-1">
+            <button id="btnRain" onclick="toggleAudio('rain')" title="Tunog ng Ulan"
+                class="px-3 py-1.5 rounded-full text-xs font-medium text-stone-400 hover:text-stone-200 transition flex items-center gap-1.5">
+                <span>🌧️</span>
+                <span class="hidden sm:inline">Ulan</span>
+            </button>
+            <button id="btnFire" onclick="toggleAudio('fire')" title="Tunog ng Apoy"
+                class="px-3 py-1.5 rounded-full text-xs font-medium text-stone-400 hover:text-stone-200 transition flex items-center gap-1.5">
+                <span>🔥</span>
+                <span class="hidden sm:inline">Siga</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Writing Sanctuary -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-4 w-full max-w-3xl mx-auto">
+        
+        <!-- Prompt Pill -->
+        <div id="promptBar" class="w-full flex items-center justify-between mb-3 px-1">
+            <p id="promptText" class="text-xs sm:text-sm text-stone-400 italic">
+                "Ano ang bigat na dinadala mo ngayon na hindi mo masabi sa iba?"
+            </p>
+            <button onclick="cyclePrompt()" class="text-xs text-stone-500 hover:text-amber-400 transition shrink-0 ml-3">
+                Palitan ↻
+            </button>
+        </div>
+
+        <!-- Paper Sheet -->
+        <div id="paperContainer" class="paper-card w-full rounded-2xl border border-stone-800/90 p-6 sm:p-8 relative">
+            <textarea id="ventInput" rows="11"
+                placeholder="Isulat mo lahat dito—galit, lungkot, pangamba, o kahit anong gumugulo sa isip mo. Kapag pinakawalan mo na, tuluyan itong mabubura..."
+                class="w-full bg-transparent text-stone-200 text-base sm:text-lg leading-relaxed resize-none focus:outline-none"></textarea>
+
+            <div class="mt-4 pt-4 border-t border-stone-800/60 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-2 text-xs text-stone-500">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500/70"></span>
+                    <span>100% Lokal sa browser • <span id="wordCount">0 salita</span></span>
+                </div>
+
+                <!-- Release Actions -->
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                    <button id="btnWind" onclick="releaseThoughts('wind')"
+                        class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-stone-800/80 hover:bg-sky-950/60 text-stone-300 hover:text-sky-200 border border-stone-700/70 hover:border-sky-700/60 text-sm font-medium transition flex items-center justify-center gap-2">
+                        <span>🍃</span>
+                        <span>Itapon sa Hangin</span>
+                    </button>
+                    <button id="btnBurn" onclick="releaseThoughts('burn')"
+                        class="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 border border-amber-500/40 hover:border-amber-400/70 text-sm font-medium transition flex items-center justify-center gap-2 shadow-lg shadow-amber-950/20">
+                        <span>🔥</span>
+                        <span>Sunugin</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Post-Release Affirmation Overlay -->
+        <div id="releaseMessage" class="hidden text-center max-w-md mx-auto py-16 px-4 animate-fade-in">
+            <div id="releaseIcon" class="text-4xl mb-4">✨</div>
+            <h2 id="releaseTitle" class="font-serif-display text-3xl text-stone-100 mb-2">Naging abo na ang lahat.</h2>
+            <p id="releaseSubtitle" class="text-sm text-stone-400 leading-relaxed mb-8">
+                Wala nang natira. Huminga nang malalim—hindi mo na kailangang buhatin ang bigat na iyon.
+            </p>
+            <button onclick="resetPaper()"
+                class="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700/80 text-stone-300 text-sm transition">
+                Magsulat Muli
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 w-full max-w-3xl mx-auto px-6 py-6 text-center text-xs text-stone-600">
+        Walang analytics, walang cookies, walang server storage. Lahat ng isusulat mo ay mananatili lang sa memorya ng tab na ito hanggang sa sunugin o paliparin mo.
+    </footer>
+
+    <script>
+        const ventInput = document.getElementById('ventInput');
+        const wordCount = document.getElementById('wordCount');
+        const paperContainer = document.getElementById('paperContainer');
+        const promptBar = document.getElementById('promptBar');
+        const releaseMessage = document.getElementById('releaseMessage');
+        const releaseIcon = document.getElementById('releaseIcon');
+        const releaseTitle = document.getElementById('releaseTitle');
+        const releaseSubtitle = document.getElementById('releaseSubtitle');
+
+        const prompts = [
+            '"Ano ang bigat na dinadala mo ngayon na hindi mo masabi sa iba?"',
+            '"Kung walang makakabasa nito kailanman, ano ang gusto mong isigaw?"',
+            '"Anong bagay o pangyayari ang handa mo nang pakawalan ngayong gabi?"',
+            '"Isulat mo lahat ng kinakatakutan mo—tapos hayaan nating maglaho."',
+            '"Ano ang gusto mong sabihin sa taong nakasakit sa iyo?"'
+        ];
+        let promptIdx = 0;
+
+        function cyclePrompt() {
+            promptIdx = (promptIdx + 1) % prompts.length;
+            document.getElementById('promptText').textContent = prompts[promptIdx];
+        }
+
+        ventInput.addEventListener('input', () => {
+            const text = ventInput.value.trim();
+            const count = text ? text.split(/\s+/).length : 0;
+            wordCount.textContent = `${count} ${count === 1 ? 'salita' : 'salita'}`;
+        });
+
+        // --- Particle Engine (Fire Embers & Wind Dust) ---
+        const canvas = document.getElementById('fxCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animFrameId = null;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnParticles(mode) {
+            particles = [];
+            const rect = paperContainer.getBoundingClientRect();
+            const count = mode === 'burn' ? 140 : 110;
+
+            for (let i = 0; i < count; i++) {
+                const x = rect.left + Math.random() * rect.width;
+                const y = rect.top + Math.random() * rect.height;
+
+                if (mode === 'burn') {
+                    particles.push({
+                        x,
+                        y,
+                        vx: (Math.random() - 0.5) * 1.8,
+                        vy: -Math.random() * 3.5 - 1.2,
+                        size: Math.random() * 4 + 1.5,
+                        alpha: 1,
+                        decay: Math.random() * 0.014 + 0.008,
+                        color: Math.random() > 0.35 ? '#f97316' : '#facc15',
+                        mode: 'burn'
+                    });
+                } else {
+                    particles.push({
+                        x,
+                        y,
+                        vx: Math.random() * 4.5 + 1.8,
+                        vy: (Math.random() - 0.65) * 2.5,
+                        size: Math.random() * 3.5 + 1,
+                        alpha: 0.9,
+                        decay: Math.random() * 0.012 + 0.007,
+                        color: Math.random() > 0.4 ? '#bae6fd' : '#e7e5e4',
+                        mode: 'wind'
+                    });
+                }
+            }
+
+            if (!animFrameId) {
+                animateParticles();
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.mode === 'wind') {
+                    p.vy += Math.sin(p.x * 0.02) * 0.06;
+                }
+                p.alpha -= p.decay;
+
+                if (p.alpha > 0) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+
+            particles = particles.filter((p) => p.alpha > 0);
+            if (particles.length > 0) {
+                animFrameId = requestAnimationFrame(animateParticles);
+            } else {
+                animFrameId = null;
+            }
+        }
+
+        // --- Release Action ---
+        let isReleasing = false;
+
+        function releaseThoughts(mode) {
+            if (isReleasing) return;
+            if (!ventInput.value.trim()) {
+                ventInput.focus();
+                paperContainer.classList.add('border-amber-500/50');
+                setTimeout(() => paperContainer.classList.remove('border-amber-500/50'), 600);
+                return;
+            }
+
+            isReleasing = true;
+            ventInput.disabled = true;
+
+            if (mode === 'burn') {
+                playBurnSound();
+                paperContainer.classList.add('burning-paper');
+                spawnParticles('burn');
+            } else {
+                playWindSound();
+                paperContainer.classList.add('wind-paper');
+                spawnParticles('wind');
+            }
+
+            setTimeout(() => {
+                // Permanently wipe text from memory
+                ventInput.value = '';
+                wordCount.textContent = '0 salita';
+
+                paperContainer.classList.add('hidden');
+                promptBar.classList.add('hidden');
+                paperContainer.classList.remove('burning-paper', 'wind-paper');
+
+                if (mode === 'burn') {
+                    releaseIcon.textContent = '🔥';
+                    releaseTitle.textContent = 'Naging abo na ang lahat.';
+                    releaseSubtitle.textContent = 'Wala nang natira. Huminga nang malalim—hindi mo na kailangang buhatin ang bigat na iyon.';
+                } else {
+                    releaseIcon.textContent = '🍃';
+                    releaseTitle.textContent = 'Tinangay na ng hangin.';
+                    releaseSubtitle.textContent = 'Malaya ka na mula sa mga salitang iyon. Magaan na ulit ang espasyong ito.';
+                }
+
+                releaseMessage.classList.remove('hidden');
+                isReleasing = false;
+            }, 2500);
+        }
+
+        function resetPaper() {
+            releaseMessage.classList.add('hidden');
+            paperContainer.classList.remove('hidden');
+            promptBar.classList.remove('hidden');
+            ventInput.disabled = false;
+            ventInput.focus();
+        }
+
+        // --- Web Audio API Procedural Soundscapes (Zero external dependencies) ---
+        let audioCtx = null;
+        let activeAmbient = null;
+        let ambientNodes = [];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function stopAmbient() {
+            ambientNodes.forEach(node => {
+                try { node.stop(); } catch (e) {}
+                try { node.disconnect(); } catch (e) {}
+            });
+            ambientNodes = [];
+            document.getElementById('btnRain').classList.remove('bg-stone-800', 'text-amber-300');
+            document.getElementById('btnFire').classList.remove('bg-stone-800', 'text-amber-300');
+        }
+
+        function toggleAudio(type) {
+            initAudio();
+            if (activeAmbient === type) {
+                stopAmbient();
+                activeAmbient = null;
+                return;
+            }
+            stopAmbient();
+            activeAmbient = type;
+
+            const bufferSize = audioCtx.sampleRate * 3;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+
+            if (type === 'rain') {
+                // Pink noise approximation for gentle rain
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+                    b6 = white * 0.115926;
+                }
+                document.getElementById('btnRain').classList.add('bg-stone-800', 'text-amber-300');
+            } else {
+                // Warm low rumble + occasional crackle for fireplace
+                let lastOut = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    lastOut = (lastOut + (0.02 * white)) / 1.02;
+                    const crackle = Math.random() > 0.9985 ? (Math.random() * 0.4 - 0.2) : 0;
+                    data[i] = lastOut * 0.35 + crackle;
+                }
+                document.getElementById('btnFire').classList.add('bg-stone-800', 'text-amber-300');
+            }
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.45;
+
+            noise.connect(gain);
+            gain.connect(audioCtx.destination);
+            noise.start();
+            ambientNodes.push(noise, gain);
+        }
+
+        function playBurnSound() {
+            initAudio();
+            const duration = 2.4;
+            const bufferSize = audioCtx.sampleRate * duration;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                const env = Math.sin((i / bufferSize) * Math.PI);
+                const crackle = Math.random() > 0.985 ? (Math.random() * 2 - 1) * 0.8 : (Math.random() * 2 - 1) * 0.15;
+                data[i] = crackle * env;
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 900;
+
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.35;
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            src.start();
+        }
+
+        function playWindSound() {
+            initAudio();
+            const duration = 2.4;
+            const bufferSize = audioCtx.sampleRate * duration;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                const env = Math.sin((i / bufferSize) * Math.PI);
+                data[i] = (Math.random() * 2 - 1) * env;
+            }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(300, audioCtx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + duration);
+            filter.Q.value = 3.5;
+
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.3;
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            src.start();
+        }
+    </script>
+</body>
+</html>
